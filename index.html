@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İlk 72 Saat</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial; background: linear-gradient(135deg, #fff5e6, #ffe6e6); padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .baslik { text-align: center; margin-bottom: 20px; }
+        .baslik h1 { font-size: 2.5em; color: #333; }
+        .panel { background: white; border-radius: 15px; padding: 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 15px; }
+        .oyuncu { flex: 1; min-width: 150px; background: #f5f5f5; padding: 15px; border-radius: 10px; }
+        .oyuncu-kutu { width: 50px; height: 50px; border-radius: 8px; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-bottom: 10px; }
+        .kirmizi { background: #dc2626; }
+        .mavi { background: #2563eb; }
+        .yesil { background: #16a34a; }
+        .sari { background: #ca8a04; }
+        .zar-alan { text-align: center; }
+        .zar-btn { background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 1.2em; cursor: pointer; }
+        .zar-btn:disabled { background: #ccc; }
+        .zar-sonuc { margin-top: 10px; font-size: 2em; font-weight: bold; }
+        .tahta { background: #fffbf0; border-radius: 20px; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(13, 70px); gap: 4px; background: #d2691e; padding: 10px; border-radius: 10px; }
+        .kare { border-radius: 6px; padding: 4px; color: white; border: 2px solid white; text-align: center; font-size: 0.65em; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        .enkaz { background: #ef5350; }
+        .lojistik { background: #42a5f5; }
+        .saglik { background: #66bb6a; }
+        .koordinasyon { background: #ab47bc; }
+        .baslangic { background: #424242; }
+        .marker { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid white; font-size: 0.8em; display: flex; align-items: center; justify-content: center; }
+        .merkez { grid-column: 3/11; grid-row: 3/12; background: white; border-radius: 10px; padding: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .desteler { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 350px; }
+        .deste { padding: 12px; border-radius: 8px; color: white; text-align: center; font-size: 0.9em; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.aktif { display: flex; }
+        .modal-icerik { background: white; border-radius: 15px; padding: 25px; max-width: 450px; width: 90%; position: relative; }
+        .kapat-btn { position: absolute; top: 10px; right: 10px; background: #f44336; color: white; border: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 1.2em; }
+        .tamam-btn { width: 100%; padding: 12px; background: #667eea; color: white; border: none; border-radius: 8px; font-size: 1.1em; cursor: pointer; margin-top: 15px; }
+        .elendi { opacity: 0.4; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="baslik"><h1>İlk 72 Saat</h1><p>Afet Yönetimi Oyunu</p></div>
+        <div class="panel" id="panel"></div>
+        <div class="tahta"><div class="grid" id="grid"></div></div>
+    </div>
+    <div class="modal" id="modal">
+        <div class="modal-icerik">
+            <button class="kapat-btn" onclick="kapat()">×</button>
+            <h2 id="baslik"></h2>
+            <p id="mekan" style="color:#666;margin:10px 0"></p>
+            <div id="metin" style="padding:12px;background:#f5f5f5;border-radius:6px;margin:12px 0"></div>
+            <div id="etki"></div>
+            <button class="tamam-btn" onclick="uygula()">Tamam</button>
+        </div>
+    </div>
+    <script>
+        let oyun={oyuncular:[
+            {id:1,isim:'Kırmızı',renk:'kirmizi',poz:0,ekip:6,kur:0,aktif:true,bekle:0},
+            {id:2,isim:'Mavi',renk:'mavi',poz:11,ekip:6,kur:0,aktif:true,bekle:0},
+            {id:3,isim:'Yeşil',renk:'yesil',poz:22,ekip:6,kur:0,aktif:true,bekle:0},
+            {id:4,isim:'Sarı',renk:'sari',poz:33,ekip:6,kur:0,aktif:true,bekle:0}
+        ],aktif:0,zar:null,kart:null,tahta:[]};
+        
+        const yer={
+            enkaz:['Lale Apt','Çınar İş','Gül Site','Kardelen','Papatya','Zambak','Orkide','Menekşe','Yasemin','Fulya'],
+            lojistik:['Merkez','Yardım','İkmal','Lojistik','Depo','Tedarik','Dağıtım','Stok','Destek','Kaynak'],
+            saglik:['Sağlık','Eczane','Acil','İlk Yardım','Bakım','Tıbbi','Ambulans','Tedavi','Merkez','Klinik'],
+            koordinasyon:['Kriz','Komuta','İletişim','Koordine','Operasyon','Yönetim','Planlama','Kontrol','Bilgi','Merkez']
+        };
+        
+        const kart={
+            enkaz:[
+                {m:'Çocuk kurtardınız! Babası katıldı',e:1,k:1},
+                {m:'2 kişi kurtardınız, 1 yaralandı',e:-1,k:2},
+                {m:'3 kişi kurtardınız!',e:0,k:3},
+                {m:'Enkaz çöktü. 2 yaralandı',e:-2,k:0},
+                {m:'Aile kurtardınız',e:1,k:2}
+            ],
+            lojistik:[
+                {m:'Malzeme geldi! 2 katıldı',e:2,k:0},
+                {m:'Malzeme eksik. Bekle',e:0,k:0,b:1},
+                {m:'Mükemmel! Tekrar zar at',e:0,k:0,t:1},
+                {m:'Takviye geldi',e:1,k:0},
+                {m:'Araç arızası',e:-1,k:0}
+            ],
+            saglik:[
+                {m:'Yaralı tedavi edildi',e:0,k:1},
+                {m:'Dinlenme. 1 katıldı',e:1,k:0},
+                {m:'3 yaralı kurtarıldı',e:0,k:3},
+                {m:'Malzeme eksik. Bekle',e:0,k:0,b:1},
+                {m:'1 rahatsız. Ayrıldı',e:-1,k:0}
+            ],
+            koordinasyon:[
+                {m:'Mükemmel! Tekrar zar at',e:0,k:0,t:1},
+                {m:'Haberleşme yok. 2 tur bekle',e:0,k:0,b:2},
+                {m:'Uzman katıldı',e:1,k:0},
+                {m:'İletişim kesildi',e:-1,k:0},
+                {m:'2 koordinatör katıldı',e:2,k:0}
+            ]
+        };
+        
+        function baslat(){
+            let d=[];
+            ['enkaz','lojistik','saglik','koordinasyon'].forEach(t=>{
+                for(let i=0;i<10;i++)d.push({tip:t,isim:yer[t][i]});
+            });
+            d.sort(()=>Math.random()-0.5);
+            let x=0;
+            oyun.tahta=[{id:0,tip:'baslangic',isim:'Başlangıç'}];
+            for(let i=1;i<=10;i++)oyun.tahta.push({id:i,...d[x++]});
+            oyun.tahta.push({id:11,tip:'baslangic',isim:'Başlangıç'});
+            for(let i=12;i<=21;i++)oyun.tahta.push({id:i,...d[x++]});
+            oyun.tahta.push({id:22,tip:'baslangic',isim:'Başlangıç'});
+            for(let i=23;i<=32;i++)oyun.tahta.push({id:i,...d[x++]});
+            oyun.tahta.push({id:33,tip:'baslangic',isim:'Başlangıç'});
+            for(let i=34;i<=43;i++)oyun.tahta.push({id:i,...d[x++]});
+            ciz();panelCiz();
+        }
+        
+        function poz(i){
+            if(i==0)return'grid-column:1;grid-row:13';
+            if(i<=10)return'grid-column:'+(i+1)+';grid-row:13';
+            if(i==11)return'grid-column:12;grid-row:13';
+            if(i<=21)return'grid-column:12;grid-row:'+(13-(i-11));
+            if(i==22)return'grid-column:12;grid-row:1';
+            if(i<=32)return'grid-column:'+(12-(i-22))+';grid-row:1';
+            if(i==33)return'grid-column:1;grid-row:1';
+            if(i<=43)return'grid-column:1;grid-row:'+(i-32);
+            return'';
+        }
+        
+        function ikon(t){return{baslangic:'🏁',enkaz:'🏚️',lojistik:'📦',saglik:'🏥',koordinasyon:'📡'}[t]}
+        
+        function ciz(){
+            let g=document.getElementById('grid');
+            g.innerHTML='';
+            oyun.tahta.forEach((k,i)=>{
+                let d=document.createElement('div');
+                d.className='kare '+k.tip;
+                d.style.cssText=poz(i);
+                d.innerHTML='<div style="font-size:1.5em">'+ikon(k.tip)+'</div><div>'+k.isim+'</div>';
+                oyun.oyuncular.forEach(o=>{
+                    if(o.poz==i&&o.aktif){
+                        let m=document.createElement('div');
+                        m.className='marker '+o.renk;
+                        m.textContent=o.id;
+                        d.appendChild(m);
+                    }
+                });
+                g.appendChild(d);
+            });
+            let m=document.createElement('div');
+            m.className='merkez';
+            m.innerHTML='<h3>Kart Desteleri</h3><div class="desteler">'+
+                '<div class="deste enkaz"><div style="font-size:2em">🏚️</div>Enkaz</div>'+
+                '<div class="deste lojistik"><div style="font-size:2em">📦</div>Lojistik</div>'+
+                '<div class="deste saglik"><div style="font-size:2em">🏥</div>Sağlık</div>'+
+                '<div class="deste koordinasyon"><div style="font-size:2em">📡</div>Koordinasyon</div></div>';
+            g.appendChild(m);
+        }
+        
+        function panelCiz(){
+            let p=document.getElementById('panel'),h='',ao=oyun.oyuncular[oyun.aktif];
+            oyun.oyuncular.forEach((o,i)=>{
+                h+='<div class="oyuncu'+(o.aktif?'':' elendi')+'" style="'+(i==oyun.aktif?'border:3px solid gold':'')+'">'+
+                    '<div class="oyuncu-kutu '+o.renk+'">'+o.id+'</div><div><b>'+o.isim+'</b></div>'+
+                    '<div>👥 '+o.ekip+'</div><div>❤️ '+o.kur+'</div></div>';
+            });
+            h+='<div class="zar-alan"><button class="zar-btn" onclick="zar()" '+(ao.bekle||!ao.aktif?'disabled':'')+'>🎲 Zar</button>'+
+                (oyun.zar?'<div class="zar-sonuc">'+oyun.zar+'</div>':'')+(ao.bekle?'<div>⏳ '+ao.bekle+' tur</div>':'')+'</div>';
+            p.innerHTML=h;
+        }
+        
+        function zar(){
+            let o=oyun.oyuncular[oyun.aktif];
+            if(o.bekle||!o.aktif)return;
+            oyun.zar=Math.floor(Math.random()*6)+1;
+            o.poz=(o.poz+oyun.zar)%44;
+            panelCiz();ciz();
+            let k=oyun.tahta[o.poz];
+            if(k.tip!='baslangic')setTimeout(()=>kartCek(k.tip),500);
+            else setTimeout(sonraki,1500);
+        }
+        
+        function kartCek(t){
+            let k=kart[t][Math.floor(Math.random()*kart[t].length)];
+            oyun.kart={...k,tip:t};
+            goster(k,t);
+        }
+        
+        function goster(k,t){
+            document.getElementById('baslik').textContent={enkaz:'Enkaz',lojistik:'Lojistik',saglik:'Sağlık',koordinasyon:'Koordinasyon'}[t];
+            document.getElementById('mekan').textContent=oyun.tahta[oyun.oyuncular[oyun.aktif].poz].isim;
+            document.getElementById('metin').textContent=k.m;
+            let e='';
+            if(k.e||k.k||k.b||k.t){
+                e='<div style="background:#e8f5e9;padding:10px;border-radius:6px"><b>Etki:</b>';
+                if(k.e)e+='<div>👥 '+(k.e>0?'+':'')+k.e+'</div>';
+                if(k.k)e+='<div>❤️ +'+k.k+'</div>';
+                if(k.b)e+='<div>⏳ '+k.b+' tur</div>';
+                if(k.t)e+='<div>🎲 Tekrar zar</div>';
+                e+='</div>';
+            }
+            document.getElementById('etki').innerHTML=e;
+            document.getElementById('modal').classList.add('aktif');
+        }
+        
+        function kapat(){document.getElementById('modal').classList.remove('aktif')}
+        
+        function uygula(){
+            let k=oyun.kart,o=oyun.oyuncular[oyun.aktif];
+            o.ekip+=k.e||0;
+            o.kur+=k.k||0;
+            o.bekle=k.b||0;
+            if(o.ekip<=0){o.aktif=false;o.ekip=0;alert(o.isim+' elendi!');}
+            kapat();panelCiz();ciz();
+            if(!k.t)setTimeout(sonraki,1000);
+        }
+        
+        function sonraki(){
+            let o=oyun.oyuncular[oyun.aktif];
+            if(o.bekle)o.bekle--;
+            do{oyun.aktif=(oyun.aktif+1)%4;}while(!oyun.oyuncular[oyun.aktif].aktif);
+            oyun.zar=null;panelCiz();ciz();
+            if(oyun.oyuncular.filter(o=>o.aktif).length==1){
+                let w=oyun.oyuncular.find(o=>o.aktif);
+                setTimeout(()=>alert('🎉 '+w.isim+' kazandı!\nEkip:'+w.ekip+' Kurtarılan:'+w.kur),500);
+            }
+        }
+        
+        window.onload=baslat;
+    </script>
+</body>
+</html>
